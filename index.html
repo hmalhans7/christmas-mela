@@ -32,6 +32,9 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--pink);outline-o
 <style>
 #stage{position:fixed;inset:0;z-index:0}
 #stage canvas{display:block;width:100%;height:100%}
+body.c3d #stage{bottom:auto;height:44vh;height:44svh;border-bottom:4px solid var(--ink);box-shadow:0 4px 0 rgba(29,35,64,.25)}
+body.c3d .app{padding-top:calc(44vh + 14px);padding-top:calc(44svh + 14px)}
+body.c3d .app>.top,body.c3d .app>.band{display:none}
 #snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 .app{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding-inline:16px;padding-block:calc(14px + env(safe-area-inset-top,0px)) 40px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
@@ -2810,7 +2813,7 @@ const V=(()=>{
     celebrate:()=>wait(300),swap:()=>wait(300),focusNode(){}};
   if(typeof THREE==='undefined') return api;
   const T3=THREE;
-  let R,S,CAM,host,last=0,time=0;
+  let R,S,CAM,host,last=0,time=0,LITE=false;
   const V3=(x=0,y=0,z=0)=>new T3.Vector3(x,y,z);
   const INK=0x1d2340;
   const TILE_Y=.5;
@@ -3074,7 +3077,7 @@ const V=(()=>{
     S.add(new T3.HemisphereLight(0xffffff,0x9db8dd,.5));
     S.add(new T3.AmbientLight(0xffffff,.12));
     const sunL=new T3.DirectionalLight(0xfff1d6,.62);sunL.position.set(30,60,28);sunL.castShadow=true;
-    Object.assign(sunL.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:5,far:160});sunL.shadow.mapSize.set(2048,2048);sunL.shadow.bias=-.0006;S.add(sunL);
+    Object.assign(sunL.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:5,far:160});sunL.shadow.mapSize.set(LITE?1024:2048,LITE?1024:2048);sunL.shadow.bias=-.0006;S.add(sunL);
     // floating island
     const top=M(new T3.CylinderGeometry(39,39,1.4,96),toon(0xeaf3ff),0,-.7,0,S);top.receiveShadow=true;
     const plaza=M(new T3.CylinderGeometry(7.2,7.2,.12,48),toon(0xf2c98f),0,.02,0,S);plaza.receiveShadow=true;
@@ -3155,7 +3158,7 @@ const V=(()=>{
     // dogs
     ['biscuit','shadow'].forEach((k,i)=>{const d=makeDog(k);d.home=V3(i?6:-6,0,4);d.g.position.copy(d.home);S.add(d.g);dogs[k]=d});
     // snow
-    const n=900;snowPos=new Float32Array(n*3);const rsn=mulberry(5);
+    const n=LITE?400:900;snowPos=new Float32Array(n*3);const rsn=mulberry(5);
     for(let i=0;i<n;i++){snowPos[i*3]=(rsn()-.5)*90;snowPos[i*3+1]=rsn()*40;snowPos[i*3+2]=(rsn()-.5)*90}
     const sng=new T3.BufferGeometry();sng.setAttribute('position',new T3.BufferAttribute(snowPos,3));
     snow=new T3.Points(sng,new T3.PointsMaterial({color:0xffffff,size:.32,transparent:true,opacity:.95,depthWrite:false,map:glowTex('255,255,255'),alphaTest:.02}));S.add(snow);
@@ -3247,14 +3250,15 @@ const V=(()=>{
     CAM.position.copy(cam.pos);CAM.lookAt(cam.look);
     R.render(S,CAM);
   }
-  function resize(){if(!R)return;const w=innerWidth,h=innerHeight;R.setSize(w,h);CAM.aspect=w/h;CAM.updateProjectionMatrix()}
+  function resize(){if(!R||!host)return;const w=host.clientWidth||innerWidth,h=host.clientHeight||innerHeight;if(w<2||h<2)return;R.setSize(w,h);CAM.aspect=w/h;CAM.updateProjectionMatrix()}
 
   /* ---- real API ---- */
-  api.init=function(el){
+  api.init=function(el,opts={}){
+    LITE=!!opts.lite;
     if(api.ok)return true;
     try{R=new T3.WebGLRenderer({antialias:true,powerPreference:'high-performance'});if(!R.getContext())throw new Error('no gl')}
     catch(e){console.warn('3D unavailable',e);R=null;return false}
-    host=el;R.setPixelRatio(Math.min(devicePixelRatio||1,1.75));R.shadowMap.enabled=true;R.shadowMap.type=T3.PCFSoftShadowMap;
+    host=el;R.setPixelRatio(Math.min(devicePixelRatio||1,LITE?1.3:1.75));R.shadowMap.enabled=true;R.shadowMap.type=T3.PCFSoftShadowMap;
     host.appendChild(R.domElement);
     try{build()}catch(e){console.error(e);try{host.removeChild(R.domElement)}catch(x){}R=null;return false}
     resize();addEventListener('resize',resize);
@@ -3263,7 +3267,9 @@ const V=(()=>{
     return true;
   };
   const real={
-    show(on){api.visible=!!on;host.hidden=!on;if(on)resize()},
+    show(on){api.visible=!!on;host.hidden=!on;if(on)requestAnimationFrame(resize)},
+    resize(){resize()},
+    place(id,node){const t=toks[id];if(t){t.node=node;t.busy=false}},
     lobby(ids){
       for(const id in toks)if(!ids.includes(id))dropTok(id);
       ids.forEach(id=>{const t=ensureTok(id);t.node=0;t.busy=false;t.steps.visible=false});real.clearArrows();
@@ -3424,6 +3430,11 @@ function act(id,v){
 
 /* ---------- host: board rules ---------- */
 const P=c=>G.P[c];
+// Host: run a 3D effect and also log it in the game state so phones can replay it on their own board.
+function vfx(n,...a){
+  if(G&&IS_HOST&&room){G.fx=G.fx||[];G.fx.push({k:++annK,n,a});if(G.fx.length>24)G.fx.splice(0,G.fx.length-24);push()}
+  return V[n](...a);
+}
 const stars=n=>`${n} ${n===1?'star':'stars'}`;
 function add(c,n){const p=P(c);p.l=Math.max(0,p.l+n);p.maxL=Math.max(p.maxL,p.l)}
 const fmt=n=>n>=0?`<span class="plus">+${n} laddoos</span>`:`<span class="minus">−${-n} laddoos</span>`;
@@ -3441,14 +3452,14 @@ async function moveStar(){const to=newStarSpot();G.star=to;G.msg='The Christmas 
 const GREEN_TXT=['Nani handed you a plate of pinnis.','Chai and pakoras came out at the perfect time.','You won the bhangra-off in the kitchen.','Someone left a box of mithai unguarded.','You found the good Christmas cookies first.','Bibi slipped you a warm jalebi.'];
 const RED_TXT=['You got stuck scrubbing the big pateela.','Chacha beat you at cards. Again.','You fused the Christmas lights.','You sat on the gifts. They were fragile.','You dropped the samosas in the snow.','The aunties asked about your plans for next year.'];
 const GIFTS=[
-  {w:3,run:async c=>{add(c,10);V.burst(c,12);V.float(c,'+10','#7ee2a4');return['Shagun envelope!',`Bibi slipped ${N(c)} a shagun envelope. ${fmt(10)}`]}},
-  {w:2,run:async c=>{const r=richestOther(c);if(!r||P(r).l===0){add(c,5);V.float(c,'+5','#7ee2a4');return['Kitchen raid',`Everyone's plate was empty, so ${N(c)} raided the kitchen. ${fmt(5)}`]}
-    const n=Math.min(6,P(r).l);add(r,-n);add(c,n);V.float(r,'−'+n,'#ff9d9d');V.float(c,'+'+n,'#7ee2a4');return['Plate raid!',`${N(c)} swiped ${n} laddoos off ${N(r)}'s plate while they were dancing.`]}},
-  {w:2,run:async c=>{const n=Math.min(5,P(c).l);add(c,-n);V.float(c,'−'+n,'#ff9d9d');return['Wrapping duty',`${N(c)} got roped into wrapping everyone's gifts. ${fmt(-n)}`]}},
+  {w:3,run:async c=>{add(c,10);vfx('burst',c,12);vfx('float',c,'+10','#7ee2a4');return['Shagun envelope!',`Bibi slipped ${N(c)} a shagun envelope. ${fmt(10)}`]}},
+  {w:2,run:async c=>{const r=richestOther(c);if(!r||P(r).l===0){add(c,5);vfx('float',c,'+5','#7ee2a4');return['Kitchen raid',`Everyone's plate was empty, so ${N(c)} raided the kitchen. ${fmt(5)}`]}
+    const n=Math.min(6,P(r).l);add(r,-n);add(c,n);vfx('float',r,'−'+n,'#ff9d9d');vfx('float',c,'+'+n,'#7ee2a4');return['Plate raid!',`${N(c)} swiped ${n} laddoos off ${N(r)}'s plate while they were dancing.`]}},
+  {w:2,run:async c=>{const n=Math.min(5,P(c).l);add(c,-n);vfx('float',c,'−'+n,'#ff9d9d');return['Wrapping duty',`${N(c)} got roped into wrapping everyone's gifts. ${fmt(-n)}`]}},
   {w:2,run:async c=>{const q=pickOne(others(c));const a=P(c).n;P(c).n=P(q).n;P(q).n=a;push();await V.swap(c,q);return['Secret Santa swap!',`${N(c)} and ${N(q)} swapped places on the board.`]}},
-  {w:2,run:async c=>{let t=0;others(c).forEach(q=>{const n=Math.min(2,P(q).l);add(q,-n);t+=n});add(c,t);V.burst(c,8);V.float(c,'+'+t,'#7ee2a4');return['Cake cutter!',`${N(c)} gets to cut the Christmas cake. Everyone pays 2 laddoos for a bigger slice. ${fmt(t)}`]}},
-  {w:2,run:async c=>{const q=poorestOther(c);const n=Math.min(5,P(c).l);add(c,-n);add(q,n);V.float(c,'−'+n,'#ff9d9d');return['Secret Santa',`${N(c)} is ${N(q)}'s Secret Santa and gives them ${n} laddoos.`]}},
-  {w:1,run:async c=>{P(c).s++;V.celebrate(c);return['Star in the stocking!',`${N(c)} found a Christmas Star hiding in a stocking. +1 star`]}},
+  {w:2,run:async c=>{let t=0;others(c).forEach(q=>{const n=Math.min(2,P(q).l);add(q,-n);t+=n});add(c,t);vfx('burst',c,8);vfx('float',c,'+'+t,'#7ee2a4');return['Cake cutter!',`${N(c)} gets to cut the Christmas cake. Everyone pays 2 laddoos for a bigger slice. ${fmt(t)}`]}},
+  {w:2,run:async c=>{const q=poorestOther(c);const n=Math.min(5,P(c).l);add(c,-n);add(q,n);vfx('float',c,'−'+n,'#ff9d9d');return['Secret Santa',`${N(c)} is ${N(q)}'s Secret Santa and gives them ${n} laddoos.`]}},
+  {w:1,run:async c=>{P(c).s++;vfx('celebrate',c);return['Star in the stocking!',`${N(c)} found a Christmas Star hiding in a stocking. +1 star`]}},
   {w:1,run:async c=>{await moveStar();return['Mummy ji moved the star','Mummy ji rearranged the living room. The Christmas Star is somewhere new now.']}},
 ];
 function weighted(list){const t=list.reduce((s,x)=>s+x.w,0);let r=Math.random()*t;for(const x of list){r-=x.w;if(r<0)return x}return list[0]}
@@ -3460,8 +3471,8 @@ async function starOffer(c){
     G.msg=`${N(c)} reached the Christmas Star!`;
     const v=await ask(c,{k:'ask',t:'The Christmas Star!',m:`${N(c)}, trade <b>${STAR_COST} laddoos</b> for a star? You have ${p.l}.`,art:'tree',b:[['Buy the star','buy',1],['No thanks','no',0]]});
     if(v==='buy'){
-      add(c,-STAR_COST);p.s++;G.sfx={t:'jingle',k:++annK};V.float(c,'+1 star','#ffd25a');
-      V.celebrate(c);
+      add(c,-STAR_COST);p.s++;G.sfx={t:'jingle',k:++annK};vfx('float',c,'+1 star','#ffd25a');
+      vfx('celebrate',c);
       await announce(`${N(c)} got a star!`,`That's ${stars(p.s)} now.`,'star:'+c,{seat:c});
       await moveStar();
     }else{G.msg=`${N(c)} kept walking.`;push();await sleep(1500)}
@@ -3497,30 +3508,30 @@ async function landOn(c,allowShadow=true){
   const id=P(c).n;
   if(id===G.star){await starOffer(c);return}
   const t=NODES[id].t, mult=lastCall()?2:1;
-  if(t==='b'||t==='s'){const n=3*mult;add(c,n);G.msg=`${N(c)}: ${pickOne(GREEN_TXT)} ${fmt(n)}`;G.sfx={t:'coin',k:++annK};V.float(c,'+'+n,'#7ee2a4');V.burst(c,6);push();await sleep(2600)}
-  else if(t==='r'){const n=Math.min(3*mult,P(c).l);add(c,-3*mult);G.msg=`${N(c)}: ${pickOne(RED_TXT)} ${fmt(-n)}`;G.sfx={t:'sad',k:++annK};V.float(c,'−'+n,'#ff9d9d');push();await sleep(2600)}
+  if(t==='b'||t==='s'){const n=3*mult;add(c,n);G.msg=`${N(c)}: ${pickOne(GREEN_TXT)} ${fmt(n)}`;G.sfx={t:'coin',k:++annK};vfx('float',c,'+'+n,'#7ee2a4');vfx('burst',c,6);push();await sleep(2600)}
+  else if(t==='r'){const n=Math.min(3*mult,P(c).l);add(c,-3*mult);G.msg=`${N(c)}: ${pickOne(RED_TXT)} ${fmt(-n)}`;G.sfx={t:'sad',k:++annK};vfx('float',c,'−'+n,'#ff9d9d');push();await sleep(2600)}
   else if(t==='g'){P(c).g++;G.msg=`${N(c)} opened a gift…`;push();const [ti,m]=await weighted(GIFTS).run(c);await announce(ti,m,'gift',{seat:c})}
   else if(t==='k'){
-    await V.dogVisit('biscuit',id);
+    await vfx('dogVisit','biscuit',id);
     const r=richestOther(c);
-    if(Math.random()<.35&&r&&P(r).l>=4){const n=Math.min(6,P(r).l);add(r,-n);add(c,n);V.float(c,'+'+n,'#7ee2a4');V.burst(c,8);
+    if(Math.random()<.35&&r&&P(r).l>=4){const n=Math.min(6,P(r).l);add(r,-n);add(c,n);vfx('float',c,'+'+n,'#7ee2a4');vfx('burst',c,8);
       await announce('Biscuit to the rescue!',`Biscuit the cockapoo raided ${N(r)}'s laddoo stash and dropped ${n} laddoos at ${N(c)}'s feet. Good pup.`,'biscuit',{seat:c})}
-    else{const n=(5+rand(6))*mult;add(c,n);V.float(c,'+'+n,'#7ee2a4');V.burst(c,10);
+    else{const n=(5+rand(6))*mult;add(c,n);vfx('float',c,'+'+n,'#7ee2a4');vfx('burst',c,10);
       await announce('Biscuit found treats!',`Biscuit sniffed under the couch and found ${n} laddoos for ${N(c)}.`,'biscuit',{seat:c})}
-    V.dogHome('biscuit');
+    vfx('dogHome','biscuit');
   }
   else if(t==='x'){
     if(!allowShadow){G.msg='Shadow is napping now. Nothing happens.';push();await sleep(2200);return}
-    await V.dogVisit('shadow',id);
+    await vfx('dogVisit','shadow',id);
     if(Math.random()<.55){
       const n=3+rand(4);
       await announce('Shadow has the zoomies!',`Shadow the pitbull grabbed ${N(c)}'s sleeve and dragged them ${n} spaces forward.`,'shadow',{seat:c});
-      V.dogHome('shadow');V.focus(c);
+      vfx('dogHome','shadow');V.focus(c);
       await moveSteps(c,n,true);await landOn(c,false);
     }else{
-      const n=Math.min(6*mult,P(c).l);add(c,-n);V.float(c,'−'+n,'#ff9d9d');
+      const n=Math.min(6*mult,P(c).l);add(c,-n);vfx('float',c,'−'+n,'#ff9d9d');
       await announce('Shadow knocked your plate!',`Shadow zoomed past and ${N(c)}'s plate went flying. ${fmt(-n)}`,'shadow',{seat:c});
-      V.dogHome('shadow');
+      vfx('dogHome','shadow');
     }
   }
   push();
@@ -3531,7 +3542,7 @@ async function hostTurn(){
   V.setActive(c);V.focus(c);V.showDice(c);
   await ask(c,{k:'roll'});
   const n=1+rand(DICE_MAX);
-  G.roll={n,c,k:++annK};G.msg=`${N(c)} rolled a <b>${n}</b>!`;push();
+  G.roll={n,c,k:++annK};G.left=n;G.msg=`${N(c)} rolled a <b>${n}</b>!`;push();
   await V.hitDice(c,n);
   await moveSteps(c,n,false);
   V.setSteps(c,0);
@@ -3865,7 +3876,7 @@ async function runMinigame(){
   }
   Object.entries(pay).forEach(([c,n])=>add(c,n));
   G.mg.pay=pay;G.mg.rank=rank;G.mg.stage='results';G.msg=`${game.name} results!`;G.sfx={t:'jingle',k:++annK};
-  G.mg.seats.filter(c=>rank[c]===1&&pay[c]).forEach(c=>V.celebrate(c));
+  G.mg.seats.filter(c=>rank[c]===1&&pay[c]).forEach(c=>vfx('celebrate',c));
   await waitOk(null,25000);
   G.mg=null;G.phase='play';push();
 }
@@ -3907,7 +3918,7 @@ async function endGame(){
     const top=Math.max(...G.order.map(val));
     if(top<=0)return;
     const w=G.order.filter(c=>val(c)===top);
-    w.forEach(c=>{P(c).s++;V.celebrate(c)});
+    w.forEach(c=>{P(c).s++;vfx('celebrate',c)});
     bonus.push({title,who:w,desc});
     await announce(`Bonus star: ${title}`,`${w.map(N).join(' & ')} ${desc(top)}. +1 star${w.length>1?' each':''}.`,'av:'+w.slice(0,4).join(','),{seat:null});
   };
@@ -3915,7 +3926,7 @@ async function endGame(){
   await award('Laddoo Star',n=>`held the most laddoos at once (${n})`,c=>P(c).maxL);
   await award('Gift Star',n=>`opened the most gifts (${n})`,c=>P(c).g);
   G.phase='end';G.final={bonus};G.sfx={t:'jingle',k:++annK};clearSave();
-  V.orbit();const w=ranked()[0];if(w){V.setActive(w);V.celebrate(w)}
+  V.orbit();const w=ranked()[0];if(w){V.setActive(w);vfx('celebrate',w)}
   push();
 }
 function ranked(){return [...G.order].sort((a,b)=>P(b).s-P(a).s||P(b).l-P(a).l)}
@@ -4008,6 +4019,7 @@ function renderCtrl(){
   else{const open=G.order.filter(c=>G.seats[c]==='host');
     me=open.length?`<span>You're watching. Tap your name to play from this phone:</span> ${open.map(c=>`<button class="btn small" type="button" data-claim="${c}">${esc(N(c))}</button>`).join('')}`:'<span>Watching. Every player is taken.</span>'}
   if(ROOM_CODE)me+=` <span class="roomtag">${ROOM_CODE}</span>`;
+  me+=` <button class="btn small" type="button" id="boardBtn">${boardOn?'Hide board':'Show board'}</button>`;
   setHTML($('#me'),me);
   let turn='';
   if(G.phase==='mg'&&G.mg){const g=MG[G.mg.g];turn=`<div class="mgart">${g.art()}</div><div><div class="who">${G.mg.stage==='pick'?'Minigame time!':g.name}</div><div class="meta">Round ${G.round} of ${G.rounds}</div></div>`}
@@ -4128,7 +4140,7 @@ function renderBanner(){
 function sounds(){
   if(!G) return;
   if(G.ann&&G.ann.k!==lastAnn){lastAnn=G.ann.k}
-  if(!IS_HOST&&G.step!==lastStep){if(G.step>lastStep)hopSnd();lastStep=G.step}
+  if(!IS_HOST&&G.step!==lastStep){if(G.step>lastStep&&!(V.ok&&V.visible))hopSnd();lastStep=G.step}
   if(G.sfx&&G.sfx.k!==lastSfx){lastSfx=G.sfx.k;(SFX[G.sfx.t]||(()=>{}))()}
 }
 function render(){
@@ -4140,7 +4152,11 @@ function render(){
   const hud=view==='play'&&IS_HOST;
   $('#hud').hidden=!hud;
   $('#app').hidden=hud;
-  const three=IS_HOST&&V.ok&&view!=='home';
+  const phoneBoard=!IS_HOST&&MODE==='client'&&(view==='play'||view==='end')&&boardOn;
+  if(phoneBoard&&!V.ok&&!boardTried){boardTried=true;V.init($('#stage'),{lite:true});FS.synced=false}
+  document.body.classList.toggle('c3d',phoneBoard&&V.ok);
+  const three=(IS_HOST&&V.ok&&view!=='home')||(phoneBoard&&V.ok);
+  if(phoneBoard&&V.ok)follow();
   if(V.ok&&V.visible!==three)V.show(three);
   $('#snow').hidden=three;
   $('#fsBtn').hidden=!(IS_HOST&&V.ok&&document.fullscreenEnabled);
@@ -4175,6 +4191,7 @@ document.addEventListener('click',e=>{
   if(t.id==='againBtn'&&IS_HOST){Object.assign(G,{phase:'lobby',order:[],P:{},mg:null,final:null,ann:null,await:null,banner:null,msg:'',cur:null});lobbyKey='';push();return}
   if(t.id==='resumeBtn'&&IS_HOST){resumeGame();return}
   if(t.id==='leaveSeat'){setWant(null);return}
+  if(t.id==='boardBtn'){boardOn=!boardOn;try{localStorage.setItem('mela3d-board',boardOn?'on':'off')}catch(x){}if(boardOn)FS.synced=false;render();return}
   if(t.dataset.claim){setWant(t.dataset.claim);return}
   if(t.id==='fsBtn'||t.id==='hudFs'){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(x){}return}
   if(t.id==='muteBtn'||t.id==='hudMute'){muted=!muted;$('#muteBtn').textContent='Sound: '+(muted?'off':'on');$('#hudMute').textContent=muted?'Sound off':'Sound';$('#muteBtn').setAttribute('aria-pressed',muted);return}
@@ -4331,6 +4348,38 @@ function makeClientRoom(code,onState){
 function drawQR(){
   const el=$('#qr');if(!el||!ROOM_CODE||typeof qrcode!=='function')return;
   try{const q=qrcode(0,'M');q.addData(joinUrl());q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){}
+}
+/* ---------- phones: mirror the TV's board from the game state ---------- */
+let boardOn=true,boardTried=false;
+try{boardOn=localStorage.getItem('mela3d-board')!=='off'}catch(e){}
+const FS={synced:false,nodes:{},star:null,lastFx:0,rollK:null,diceFor:null,forkId:null,q:{},starBusy:false,roster:'',phase:null};
+function follow(){
+  if(!G||!V.ok)return;
+  const roster=G.order.join(',');
+  if(!FS.synced||roster!==FS.roster){
+    V.syncAll(G);FS.synced=true;FS.roster=roster;FS.nodes={};G.order.forEach(c=>FS.nodes[c]=G.P[c].n);FS.star=G.star;
+    FS.lastFx=Math.max(0,...(G.fx||[]).map(e=>e.k));FS.rollK=G.roll?G.roll.k:null;FS.diceFor=null;FS.forkId=null;FS.q={};
+  }
+  for(const c of G.order){
+    const n=G.P[c].n,prev=FS.nodes[c];
+    if(prev===n)continue;FS.nodes[c]=n;
+    if(NODES[prev]&&NODES[prev].next.includes(n))FS.q[c]=(FS.q[c]||Promise.resolve()).then(()=>V.hop(c,n,240));
+    else FS.q[c]=(FS.q[c]||Promise.resolve()).then(()=>V.place(c,n));
+  }
+  if(G.star!==FS.star){FS.star=G.star;FS.starBusy=true;V.moveStar(G.star).then(()=>{FS.starBusy=false})}
+  const playing=G.phase==='play'&&G.cur;
+  V.setActive(playing?G.cur:null);
+  if(!FS.starBusy){if(G.phase==='end')V.orbit();else if(playing)V.focus(G.cur);else V.overview()}
+  const aw=G.await;
+  if(aw&&aw.k==='roll'&&aw.seat===G.cur&&FS.diceFor!==aw.id){FS.diceFor=aw.id;V.showDice(G.cur)}
+  if(G.roll&&G.roll.k!==FS.rollK){FS.rollK=G.roll.k;V.hitDice(G.roll.c,G.roll.n).then(()=>{if(G&&G.left!=null)V.setSteps(G.roll.c,G.left)})}
+  else if(G.roll&&G.roll.c===G.cur)V.setSteps(G.cur,G.left||0);
+  if(aw&&aw.k==='fork'){if(FS.forkId!==aw.id){FS.forkId=aw.id;V.forkArrows(G.P[aw.seat].n,aw.opts)}}
+  else if(FS.forkId){FS.forkId=null;V.clearArrows()}
+  for(const e of G.fx||[]){
+    if(e.k<=FS.lastFx)continue;FS.lastFx=e.k;
+    if(['float','burst','celebrate','dogVisit','dogHome'].includes(e.n)&&Array.isArray(e.a)){try{V[e.n](...e.a)}catch(x){}}
+  }
 }
 function clientState(data){
   const prevMg=G&&G.mg&&G.mg.id;
