@@ -4090,13 +4090,21 @@ const CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode=()=>[...Array(4)].map(()=>CODE_CHARS[rand(CODE_CHARS.length)]).join('');
 const rid=p=>p+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6);
 const dec=new TextDecoder();
+// Timers in a Worker keep running when the tab is in the background (Chrome slows normal timers there).
+function tick(ms,fn){
+  try{const w=new Worker(URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms})`],{type:'text/javascript'})));w.onmessage=()=>{try{fn()}catch(e){console.error(e)}};return}catch(e){}
+  setInterval(fn,ms);
+}
+let wakeLock=null;
+async function keepAwake(){try{if(navigator.wakeLock&&!wakeLock&&document.visibilityState==='visible'){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(IS_HOST&&MODE!=='solo')keepAwake()});
 function connBanner(t){const b=$('#conn');if(!t){b.hidden=true;return}b.textContent=t;b.hidden=false}
-function netConnect(onMsg){
+function netConnect(onMsg,onUp){
   const clients=[],subs=new Set();
   for(const url of BROKERS){
     let c;
-    try{c=mqtt.connect(url,{clientId:rid('cm'),clean:true,keepalive:25,reconnectPeriod:2500,connectTimeout:9000,protocolVersion:4,resubscribe:false})}catch(e){continue}
-    c.on('connect',()=>{subs.forEach(s=>{try{c.subscribe(s,{qos:0})}catch(e){}})});
+    try{c=mqtt.connect(url,{clientId:rid('cm'),clean:true,keepalive:25,reconnectPeriod:2500,connectTimeout:9000,protocolVersion:4,resubscribe:false,timerVariant:'auto'})}catch(e){continue}
+    c.on('connect',()=>{subs.forEach(s=>{try{c.subscribe(s,{qos:0})}catch(e){}});if(onUp)try{onUp()}catch(e){}});
     c.on('message',(t,buf,pk)=>{let o;try{o=JSON.parse(dec.decode(buf))}catch(e){return}try{onMsg(t,o,!!(pk&&pk.retain))}catch(e){console.error(e)}});
     c.on('error',()=>{});
     clients.push(c);
@@ -4111,7 +4119,7 @@ function netConnect(onMsg){
 async function waitUp(net,ms){const t0=Date.now();while(Date.now()-t0<ms){if(net.up())return true;await sleep(200)}return false}
 function makeHostRoom(code){
   return new Promise(async(resolve,reject)=>{
-    const hid=rid('h'),T=TOP+code+'/';let seq=0,otherHost=false;
+    const hid=rid('h'),T=TOP+code+'/';let seq=0,otherHost=false,hostUp=null;
     const phones=new Map();const peerH=[];
     const self={peer:'host',sameTab:true,presence:{}};
     const list=()=>[self,...[...phones.entries()].map(([id,v])=>({peer:id,sameTab:false,presence:v.presence}))];
@@ -4124,14 +4132,15 @@ function makeHostRoom(code){
         if(prev){if(s<=prev.s)return;prev.s=s;prev.seen=Date.now();if(JSON.stringify(prev.presence)!==JSON.stringify(o.d)){prev.presence=o.d;fire()}}
         else{phones.set(id,{presence:o.d,s,seen:Date.now()});fire([{peer:id}])}
       }
-    });
+    },()=>{if(hostUp)hostUp()});
     net.sub(T+'host');net.sub(T+'p/+');
     if(!await waitUp(net,10000)){net.end();reject('offline');return}
     await sleep(1500);
     if(otherHost){net.end();reject('unavailable-id');return}
     const beat=()=>net.pub(T+'host',{id:hid,t:Date.now()},true);
-    beat();setInterval(beat,4000);
-    setInterval(()=>{const now=Date.now();for(const [id,v] of phones){if(now-v.seen>14000){phones.delete(id);fire([],[{peer:id}])}}},3000);
+    hostUp=()=>{beat();if(G){seq++;net.pub(T+'g',{h:hid,s:seq,d:G},true)}};
+    beat();tick(3000,beat);
+    tick(3000,()=>{const now=Date.now();for(const [id,v] of phones){if(now-v.seen>14000){phones.delete(id);fire([],[{peer:id}])}}},3000);
     addEventListener('pagehide',()=>{try{net.pub(T+'host',{id:hid,t:Date.now(),bye:1},true)}catch(e){}});
     resolve({peers:list,onPeers:h=>{peerH.push(h);return()=>{}},on:()=>()=>{},presence:()=>Promise.resolve(),
       emit:(t,d)=>{if(t==='g'){seq++;net.pub(T+'g',{h:hid,s:seq,d},true)}return Promise.resolve()}});
@@ -4157,7 +4166,7 @@ function makeClientRoom(code,onState){
       if(!host||o.h!==host){pending=o;return}
       apply(o);
     }
-  });
+  },()=>{if(opened)send()});
   function apply(o){const s=Number(o.s)||0;if(s<=lastS)return;lastS=s;onState(o.d)}
   net.sub(T+'host');net.sub(T+'g');
   const api={peers:()=>[{peer:me,sameTab:true,presence:pres}],onPeers:h=>{peerH.push(h);return()=>{}},on:()=>()=>{},emit:()=>Promise.resolve(),
@@ -4168,8 +4177,8 @@ function makeClientRoom(code,onState){
     while(Date.now()-t0<12000){if(host&&alive)break;await sleep(250)}
     if(!(host&&alive)){net.end();reject('nohost');return}
     opened=true;send();
-    setInterval(send,4000);
-    setInterval(()=>{if(Date.now()-alive>14000)connBanner('Lost the TV. Reconnecting…');else connBanner(null)},2000);
+    tick(4000,send);
+    tick(2000,()=>{if(Date.now()-alive>14000)connBanner('Lost the TV. Reconnecting…');else connBanner(null)},2000);
     resolve(api);
   });
   return {api,ready,setInitial:p=>{pres=p}};
@@ -4212,7 +4221,7 @@ async function startHosting(){
       try{localStorage.setItem('mela3d-host',JSON.stringify({code,t:Date.now()}))}catch(e){}
       MODE='host';startHostState();
       room.onPeers(handlePeers);
-      setInterval(()=>{if(room&&G)room.emit('g',G)},2500);
+      tick(2500,()=>{if(room&&G)room.emit('g',G)});keepAwake();
       push();return;
     }catch(e){lastErr=e;if(e!=='unavailable-id')break}
   }
