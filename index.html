@@ -3677,7 +3677,7 @@ function renderLobby(){
     const inG=g.inGame.includes(c.id), s=g.seats[c.id];
     let cls='pick', sub='';
     if(!inG){cls+=' off';sub='Sitting out'}
-    else if(me&&s===me){cls+=' mine';sub='You!'}
+    else if(!IS_HOST&&me&&s===me){cls+=' mine';sub='You!'}
     else if(s!=='host'){cls+=' remote';sub='On their phone'}
     else sub=IS_HOST?(room?'Playing on this screen':'Playing'):'Free: tap to join';
     return `<button type="button" class="${cls}" id="pick-${c.id}" data-id="${c.id}">${avatar(c)}<span><b>${c.name}</b><span class="st">${sub}</span></span></button>`;
