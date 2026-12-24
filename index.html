@@ -62,7 +62,7 @@ body.c3d .app>.top,body.c3d .app>.band{display:none}
     <div class="tools">
       <button class="btn small" id="rulesBtn" type="button">How to play</button>
       <button class="btn small" id="fsBtn" type="button" hidden>Full screen</button>
-      <button class="btn small" id="muteBtn" type="button" aria-pressed="false">Sound: on</button>
+      <button class="btn small" id="muteBtn" type="button" aria-pressed="false">Sound: on</button> <button class="btn small" id="musicBtn" type="button" aria-pressed="false">Music: off</button>
     </div>
   </header>
   <div class="band"></div>
@@ -246,7 +246,8 @@ body.c3d .app>.top,body.c3d .app>.band{display:none}
 .pc .vals span{display:inline-flex;align-items:center;gap:3px}
 .pc .vals .ic{width:20px;height:20px;filter:drop-shadow(0 1px 0 var(--ink)) drop-shadow(0 -1px 0 var(--ink)) drop-shadow(1px 0 0 var(--ink)) drop-shadow(-1px 0 0 var(--ink))}
 .pc.cur{transform:translateY(-10px) scale(1.05);box-shadow:0 0 0 4px #fff,0 0 0 7px var(--ink),0 10px 0 4px var(--ink)}
-.pc .rk{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--ink);-webkit-text-stroke:0;font-size:14px;margin-right:4px;border:2px solid var(--ink);vertical-align:2px}
+.pc .rk{position:absolute;left:-6px;top:-8px;z-index:1;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--ink);-webkit-text-stroke:0;font-size:14px;border:2px solid var(--ink)}
+@media (max-width:1100px){.pc .nm{font-size:16px}.pc .vals{font-size:18px;gap:6px}}
 @media (max-width:640px){
   .hbrand{font-size:22px}.ticker{font-size:15px;padding:8px 14px}.pill{font-size:16px;padding:4px 12px}
   .cards{grid-template-columns:repeat(auto-fit,minmax(106px,1fr));gap:6px}
@@ -263,7 +264,7 @@ body.c3d .app>.top,body.c3d .app>.band{display:none}
   <div class="htop">
     <div class="hbrand">Christmas <span>Mela</span></div>
     <div class="pill" id="roundPill"></div>
-    <div class="htools"><span class="pill" id="codePill" hidden></span><button class="btn small" id="hudFs" type="button" hidden>Full screen</button><button class="btn small" id="hudMute" type="button">Sound</button></div>
+    <div class="htools"><span class="pill" id="codePill" hidden></span><button class="btn small" id="hudFs" type="button" hidden>Full screen</button><button class="btn small" id="hudMusic" type="button">Music: off</button><button class="btn small" id="hudMute" type="button">Sound</button></div>
   </div>
   <div class="ticker" id="ticker"></div>
   <div class="hmid" id="hMid"></div>
@@ -2777,7 +2778,7 @@ const BOARD=(()=>{
   const A=branch(8,13,'bgkbgb',-3.5,6.5);
   const B=branch(20,26,'rab',14,-6);
   const forks={
-    8:[{to:9,label:"Shadow's yard",sub:'4 spaces, risky'},{to:A[0],label:'Mela bazaar',sub:'6 spaces, gifts and Biscuit'}],
+    8:[{to:9,label:"Shadow's yard",sub:'4 spaces, Shadow and a red space'},{to:A[0],label:'Mela bazaar',sub:'6 spaces, gifts and Biscuit'}],
     20:[{to:21,label:'Village road',sub:'5 spaces'},{to:B[0],label:'Frozen pond',sub:'3 spaces, but Mean Aunty waits there'}],
   };
   const starSpots=nodes.filter(n=>n.t==='b').map(n=>n.id);
@@ -2862,7 +2863,7 @@ const ITEM_ICON={
   shield:`<svg viewBox="0 0 24 24"><path d="M5 8 H17 V15 Q17 20 11 20 Q5 20 5 15Z" fill="#4fc3ff" stroke="#1d2340" stroke-width="1.6"/><path d="M17 10 Q21 10 20 14 Q19 16 17 15.5" fill="none" stroke="#1d2340" stroke-width="1.6"/><path d="M9 5 Q8 3 10 1 M13 5 Q12 3 14 1" stroke="#9fb3c8" stroke-width="1.4" fill="none"/></svg>`,
 };
 const ITEMS={
-  double:{name:'Double Dice',price:5,use:true,desc:'Roll two dice and add them up.'},
+  double:{name:'Double Dice',price:5,use:true,desc:'Hit the dice block twice and add both rolls.'},
   golden:{name:'Golden Jalebi',price:10,use:true,desc:'Pick any roll from 1 to 10.'},
   rickshaw:{name:'Rickshaw Ride',price:6,use:true,desc:'Swap places with a random player before you roll.'},
   shield:{name:'Chai Shield',price:5,use:false,desc:'Automatically blocks your next laddoo loss.'},
@@ -2891,6 +2892,51 @@ const sad=()=>{[392,330].forEach((f,i)=>beep(f,.2,'sawtooth',.04,i*.14))};
 const coin=()=>{beep(988,.07,'square',.04);beep(1319,.12,'square',.04,.07)};
 const hopSnd=()=>beep(520+rand(60),.05,'triangle',.05);
 const SFX={coin,sad,jingle};
+/* ---------- Background music (traditional public-domain carols, synthesized) ---------- */
+const MUSIC=(()=>{
+  const SONGS=[
+    {bpm:150,bar:4,mel:[[76,1],[76,1],[76,2],[76,1],[76,1],[76,2],[76,1],[79,1],[72,1.5],[74,.5],[76,4],[77,1],[77,1],[77,1.5],[77,.5],[77,1],[76,1],[76,1],[76,.5],[76,.5],[76,1],[74,1],[74,1],[76,1],[74,2],[79,2],
+      [76,1],[76,1],[76,2],[76,1],[76,1],[76,2],[76,1],[79,1],[72,1.5],[74,.5],[76,4],[77,1],[77,1],[77,1.5],[77,.5],[77,1],[76,1],[76,1],[76,.5],[76,.5],[79,1],[79,1],[77,1],[74,1],[72,4]],
+     ch:[48,48,48,48,53,48,50,55,48,48,48,48,53,48,55,48]},
+    {bpm:128,bar:4,mel:[[79,1.5],[77,.5],[76,1],[74,1],[72,1],[74,1],[76,1],[72,1],[74,.5],[76,.5],[77,.5],[74,.5],[76,1.5],[74,.5],[72,1],[71,1],[72,2],
+      [79,1.5],[77,.5],[76,1],[74,1],[72,1],[74,1],[76,1],[72,1],[74,.5],[76,.5],[77,.5],[74,.5],[76,1.5],[74,.5],[72,1],[71,1],[72,2],
+      [74,1.5],[76,.5],[77,1],[74,1],[76,1.5],[77,.5],[79,1],[74,1],[76,.5],[78,.5],[79,1],[81,.5],[83,.5],[84,1],[83,1],[81,1],[79,2],
+      [79,1.5],[77,.5],[76,1],[74,1],[72,1],[74,1],[76,1],[72,1],[81,.5],[81,.5],[81,.5],[81,.5],[79,1.5],[77,.5],[76,1],[74,1],[72,2]],
+     ch:[48,48,55,48,48,48,55,48,55,48,50,55,48,53,55,48]},
+    {bpm:132,bar:3,pick:1,mel:[[67,1],[72,1],[72,.5],[74,.5],[72,.5],[71,.5],[69,1],[69,1],[69,1],[74,1],[74,.5],[76,.5],[74,.5],[72,.5],[71,1],[67,1],[67,1],
+      [76,1],[76,.5],[77,.5],[76,.5],[74,.5],[72,1],[69,1],[67,.5],[67,.5],[69,1],[74,1],[71,1],[72,3]],
+     ch:[48,53,50,55,48,53,55,48]},
+  ];
+  let on=false,gain=null,timer=null,song=0,idx=0,next=0,beatT=0,bassBeat=0,duck=1;
+  const hz=m=>440*Math.pow(2,(m-69)/12);
+  function note(m,t,d,type,v,dest){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=hz(m);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.0008,t+Math.max(.12,d*.95));
+    o.connect(g).connect(dest);o.start(t);o.stop(t+d+.05)}
+  let noiseBuf=null;
+  function bell(t){if(!noiseBuf){noiseBuf=AC.createBuffer(1,AC.sampleRate*.08,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)}
+    const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noiseBuf;f.type='highpass';f.frequency.value=7000;g.gain.value=.35;s.connect(f).connect(g).connect(gain);s.start(t)}
+  function startSong(t){const S=SONGS[song];idx=0;next=t;beatT=t;bassBeat=S.pick?-S.pick:0}
+  function pump(){
+    if(!on||!AC)return;const S=SONGS[song],spb=60/S.bpm,ahead=AC.currentTime+.35;
+    gain.gain.setTargetAtTime((muted?0:.55)*duck,AC.currentTime,.3);
+    while(next<ahead&&idx<S.mel.length){const [m,b]=S.mel[idx++];const d=b*spb;
+      note(m,next,d*.9,'square',.05,gain);note(m+12,next,Math.min(d,.35),'sine',.03,gain);next+=d}
+    const total=S.mel.reduce((a,x)=>a+x[1],0);
+    while(beatT<ahead&&bassBeat<total-(S.pick||0)){
+      if(bassBeat>=0){const bar=Math.floor(bassBeat/S.bar),root=S.ch[bar%S.ch.length],pos=bassBeat%S.bar;
+        note(pos===0?root:root+7,beatT,spb*.8,'triangle',.11,gain);if(pos%2===1||S.bar===3&&pos>0)bell(beatT)}
+      bassBeat++;beatT+=spb}
+    if(idx>=S.mel.length&&next<AC.currentTime+.05){song=(song+1)%SONGS.length;startSong(Math.max(next,beatT)+spb*2)}
+  }
+  return {
+    get on(){return on},
+    start(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume().catch(()=>{});
+      if(on)return;on=true;if(!gain){gain=AC.createGain();gain.gain.value=0;gain.connect(AC.destination)}
+      startSong(AC.currentTime+.2);clearInterval(timer);timer=setInterval(pump,90);pump()}catch(e){}},
+    stop(){on=false;clearInterval(timer);if(gain&&AC)gain.gain.setTargetAtTime(0,AC.currentTime,.1)},
+    duck(v){duck=v},
+  };
+})();
 
 /* ================= 3D view (host screen only) =================
    Toy-like look: cel shading with ink outlines, a floating snowy island in a bright winter sky.
@@ -2986,7 +3032,9 @@ const V=(()=>{
   function textSprite(text,{bg=null,fg='#fff',w=256,h=96,size=60,stroke='#1d2340'}={}){
     const tex=ctex(w,h,(g)=>{
       if(bg){g.fillStyle=bg;const r=h/2-6;g.beginPath();g.roundRect?g.roundRect(6,6,w-12,h-12,r):g.rect(6,6,w-12,h-12);g.fill();g.lineWidth=8;g.strokeStyle='#1d2340';g.stroke()}
-      g.font=`${size}px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+      g.font=`${size}px ${FONT}`;const tw=g.measureText(text).width,room=w-(bg?h*.7:20)-12;
+      if(tw>room){size=Math.floor(size*room/tw);g.font=`${size}px ${FONT}`}
+      g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
       if(stroke){g.lineWidth=12;g.strokeStyle=stroke;g.strokeText(text,w/2,h/2+4)}
       g.fillStyle=fg;g.fillText(text,w/2,h/2+4);
     });
@@ -3512,7 +3560,7 @@ const V=(()=>{
     },
     float(id,text,color){
       const t=toks[id];if(!t)return;
-      const sp=textSprite(text,{fg:color||'#ffffff',w:320,h:110,size:78});const sx=2.9,sy=1;sp.scale.set(.01,.01,1);
+      const w=Math.max(320,Math.min(720,String(text).length*46));const sp=textSprite(text,{fg:color||'#ffffff',w,h:110,size:78});const sx=2.9*w/320,sy=1;sp.scale.set(.01,.01,1);
       const p=t.g.position;sp.position.set(p.x,p.y+3.9,p.z);S.add(sp);floaters.push({sp,t:0,y0:p.y+3.9,sx,sy});
     },
     burst(id,count=10){
@@ -3586,7 +3634,7 @@ const V=(()=>{
 
 /* ================= Game state, host logic, UI, networking ================= */
 let G=null, IS_HOST=false, MODE=null, room=null, ROOM_CODE='';
-if(window.MELA_DEBUG){window.__G=()=>G;setTimeout(()=>{window.__ev={auntyEvent,papajiEvent}})}
+if(window.MELA_DEBUG){window.__G=()=>G;setTimeout(()=>{window.__ev={auntyEvent,papajiEvent,landOn}})}
 const local={want:null,sentAct:null,mgId:null,mgRes:{},running:false,lastWant:{}};
 let annK=0;
 function freshG(rounds=3){
@@ -3763,6 +3811,7 @@ async function landOn(c,allowShadow=true){
   const id=P(c).n;
   if(id===G.star){await starOffer(c);return}
   const t=NODES[id].t, mult=lastCall()?2:1;
+  if(!allowShadow&&(t==='r'||t==='a')){G.msg=`Shadow sits by ${N(c)} and growls until trouble goes away. Nothing bad happens!`;push();await sleep(2600);return}
   if(t==='b'||t==='s'){const n=3*mult;add(c,n);G.msg=`${N(c)}: ${pickOne(GREEN_TXT)} ${fmt(n)}`;G.sfx={t:'coin',k:++annK};vfx('float',c,'+'+n,'#7ee2a4');vfx('burst',c,6);push();await sleep(2600)}
   else if(t==='r'){if(useShield(c)){G.msg=`${N(c)} landed on red, but the Chai Shield saved their laddoos!`;push();await sleep(2600)}else{const n=Math.min(3*mult,P(c).l);add(c,-3*mult);G.msg=`${N(c)}: ${pickOne(RED_TXT)} ${fmt(-n)}`;G.sfx={t:'sad',k:++annK};vfx('float',c,'−'+n,'#ff9d9d');push();await sleep(2600)}}
   else if(t==='a'){await auntyEvent(c)}
@@ -3781,17 +3830,20 @@ async function landOn(c,allowShadow=true){
   else if(t==='x'){
     if(!allowShadow){G.msg='Shadow is napping now. Nothing happens.';push();await sleep(2200);return}
     await vfx('dogVisit','shadow',id);
-    if(Math.random()<.55){
+    const r=Math.random(),it=P(c).items||(P(c).items=[]);
+    if(r<.4){
       const n=3+rand(4);
-      await announce('Shadow has the zoomies!',`Shadow the pitbull grabbed ${N(c)}'s sleeve and dragged them ${n} spaces forward.`,'shadow',{seat:c});
+      await announce('Shadow has the zoomies!',`Shadow the pitbull grabbed ${N(c)}'s sleeve and gave them a free ride ${n} spaces forward.`,'shadow',{seat:c});
       vfx('dogHome','shadow');V.focus(c);
-      await moveSteps(c,n,true);await landOn(c,false);
+      await moveSteps(c,n,true);await landOn(c,false);return;
+    }else if(r<.65&&it.length<3){
+      const id=pickOne(Object.keys(ITEMS));it.push(id);vfx('float',c,ITEMS[id].name,'#ffd23f');vfx('burst',c,10);
+      await announce('Shadow fetched a present!',`Shadow trotted back from Fruiticana with a <b>${ITEMS[id].name}</b> in his mouth and dropped it at ${N(c)}'s feet. Good boy!`,'shadow',{seat:c});
     }else{
-      if(useShield(c))await announce('Shadow knocked your plate!',`Shadow zoomed past ${N(c)}, but the Chai Shield kept the laddoos safe.`,'shadow',{seat:c});
-      else{const n=Math.min(6*mult,P(c).l);add(c,-n);vfx('float',c,'−'+n,'#ff9d9d');
-      await announce('Shadow knocked your plate!',`Shadow zoomed past and ${N(c)}'s plate went flying. ${fmt(-n)}`,'shadow',{seat:c})}
-      vfx('dogHome','shadow');
+      const n=(6+rand(5))*mult;add(c,n);vfx('float',c,'+'+n,'#7ee2a4');vfx('burst',c,10);
+      await announce('Shadow dug up treasure!',`Shadow dug in the snow and found ${pl(n,'laddoo')} for ${N(c)}. Best boy!`,'shadow',{seat:c});
     }
+    vfx('dogHome','shadow');
   }
   push();
 }
@@ -3803,7 +3855,7 @@ async function itemPhase(c){
   const v=await ask(c,{k:'item',opts:usable.map(id=>({id,name:ITEMS[id].name,desc:ITEMS[id].desc}))});
   if(!usable.includes(v))return {};
   p.items.splice(p.items.indexOf(v),1);G.sfx={t:'jingle',k:++annK};
-  if(v==='double'){G.msg=`${N(c)} used Double Dice!`;push();vfx('float',c,'Double Dice!','#ffd23f');return {double:true}}
+  if(v==='double'){G.msg=`${N(c)} used Double Dice! Roll twice.`;push();return {double:true}}
   if(v==='golden'){G.msg=`${N(c)} used a Golden Jalebi. Pick your roll!`;push();const n=await ask(c,{k:'pick'});return {fixed:Math.max(1,Math.min(10,parseInt(n,10)||1))}}
   if(v==='rickshaw'){const q=pickOne(others(c));const a=p.n;p.n=P(q).n;P(q).n=a;G.msg=`${N(c)} called a rickshaw!`;push();await V.swap(c,q);V.focus(c);
     await announce('Rickshaw ride!',`${N(c)} hopped in a rickshaw and swapped places with ${N(q)}.`,'item:rickshaw',{seat:c});return {}}
@@ -3818,9 +3870,16 @@ async function hostTurn(){
   await ask(c,{k:'roll'});
   let n=1+rand(DICE_MAX),how='';
   if(it.fixed){n=it.fixed;how=' with the Golden Jalebi'}
-  else if(it.double){const a=n,b=1+rand(DICE_MAX);n=a+b;how=` (${a} + ${b})`}
-  G.roll={n,c,k:++annK};G.left=n;G.msg=`${N(c)} rolled a <b>${n}</b>${how}!`;push();
-  await V.hitDice(c,n);
+  else if(it.double){
+    const a=n;G.roll={n:a,c,k:++annK};G.left=null;G.msg=`${N(c)} rolled a <b>${a}</b>! Double Dice: hit the block again!`;push();
+    await V.hitDice(c,a);await sleep(900);
+    V.showDice(c);await ask(c,{k:'roll'});
+    const b2=1+rand(DICE_MAX);n=a+b2;how=` (${a} + ${b2})`;
+    G.roll={n:b2,c,k:++annK};G.left=null;G.msg=`Second roll: <b>${b2}</b>!`;push();
+    await V.hitDice(c,b2);await sleep(700);
+  }
+  if(!it.double){G.roll={n,c,k:++annK};G.left=n;G.msg=`${N(c)} rolled a <b>${n}</b>${how}!`;push();await V.hitDice(c,n)}
+  else{G.roll={n,c,k:G.roll.k,dbl:1};G.left=n;G.msg=`${N(c)} rolled <b>${n}</b> in total${how}!`;vfx('float',c,'= '+n,'#ffd23f');push()}
   await moveSteps(c,n,false);
   V.setSteps(c,0);
   await landOn(c);
@@ -4209,12 +4268,12 @@ Object.assign(MG,{
       }})},
   sled:{name:'Sled Dash',lower:false,worst:{s:-999,l:'No show'},unit:s=>pl(s,'point'),
     art:()=>`<svg viewBox="0 0 60 60"><path d="M10 40 H46 Q54 40 54 32" fill="none" stroke="#1d2340" stroke-width="3" stroke-linecap="round"/><rect x="14" y="28" width="28" height="9" rx="3" fill="#ff4b4b" stroke="#1d2340" stroke-width="2.5"/><path d="M20 14 L28 26 L12 26Z" fill="#23a35c" stroke="#1d2340" stroke-width="2"/></svg>`,
-    rules:'Race downhill for <b>25 seconds</b>! Steer your sled to grab laddoos (+1) and stars (+5). Crash into a tree and you lose 3 and spin out.',
+    rules:'Race downhill for <b>25 seconds</b>! Steer your sled to grab laddoos (+1) and stars (+5). Crash into a tree and you lose 2 and spin out.',
     play:(c,seed,live)=>lmodal({title:`${esc(N(c))}: Sled Dash`,buttons:[],html:`${head('25.0s','<b id="sc">0</b> points')}<div class="cvwrap"><canvas></canvas></div><p class="hint">Drag across the box, or hold the arrow keys</p>`,
       onMount:(body,close)=>{
         const {cv,ctx,W,H}=cvSetup(body,1.2),R=mulberry(seed),DUR=25;
         const objs=[];let y=1.2;
-        while(y<40){const r=R();const k=r<.5?'tree':r<.93?'lad':'star';objs.push({k,x:.08+R()*.84,y,gone:false});if(r<.3)objs.push({k:'tree',x:.08+R()*.84,y:y+.05,gone:false});y+=.22+R()*.18}
+        while(y<40){const r=R();const k=r<.4?'tree':r<.92?'lad':'star';objs.push({k,x:.08+R()*.84,y,gone:false});if(r<.12)objs.push({k:'tree',x:.08+R()*.84,y:y+.05,gone:false});y+=.22+R()*.18}
         let px=.5,vx=0,dist=0,score=0,t0=null,last=0,done=false,stun=0;const fx=[];
         const tm=body.querySelector('#tm'),sc=body.querySelector('#sc');
         const setX=e=>{const r=cv.getBoundingClientRect();px=Math.max(.08,Math.min(.92,(e.clientX-r.left)/r.width))};
@@ -4222,17 +4281,17 @@ Object.assign(MG,{
         cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons)setX(e);else setX(e)});
         const unkey=keyHold({ArrowLeft:d=>{vx=d?-1.3:(vx<0?0:vx)},ArrowRight:d=>{vx=d?1.3:(vx>0?0:vx)}});
         const finish=()=>{if(done)return;done=true;unkey();jingle();setTimeout(()=>close({s:score,l:pl(score,'point')}),1300)};
-        const sledY=.8;
+        const sledY=.3;
         function frame(now){
           if(!mgAlive(body)){unkey();return}
           if(t0===null){t0=now;last=now}
           const el=(now-t0)/1000,dt=Math.min(.05,(now-last)/1000);last=now;
           if(!done){
-            const speed=(.45+.5*el/DUR)*(stun>0?.35:1);dist+=speed*dt;stun=Math.max(0,stun-dt);
+            const speed=(.38+.32*el/DUR)*(stun>0?.35:1);dist+=speed*dt;stun=Math.max(0,stun-dt);
             px=Math.max(.08,Math.min(.92,px+vx*dt));
             for(const o of objs){if(o.gone)continue;const oy=o.y-dist;if(oy<sledY-.05||oy>sledY+.05)continue;
-              if(Math.abs(o.x-px)<(o.k==='tree'?.07:.08)){
-                if(o.k==='tree'){if(stun<=0){o.gone=true;score-=3;stun=1;sad();fx.push({x:px,y:sledY-.08,txt:'\u22123',col:'#ff9d9d',a:1})}}
+              if(Math.abs(o.x-px)<(o.k==='tree'?.06:.095)){
+                if(o.k==='tree'){if(stun<=0){o.gone=true;score-=2;stun=.8;sad();fx.push({x:px,y:sledY-.08,txt:'\u22122',col:'#ff9d9d',a:1})}}
                 else{o.gone=true;const v=o.k==='star'?5:1;score+=v;v>1?jingle():beep(900,.05,'triangle',.05);fx.push({x:o.x,y:sledY-.08,txt:'+'+v,col:v>1?'#ffd23f':'#7ee2a4',a:1})}
                 sc.textContent=score;live(score)}}
             tm.textContent=Math.max(0,DUR-el).toFixed(1)+'s';if(el>=DUR)finish();
@@ -4514,7 +4573,7 @@ function renderCtrl(){
   else{const open=G.order.filter(c=>G.seats[c]==='host');
     me=open.length?`<span>You're watching. Tap your name to play from this phone:</span> ${open.map(c=>`<button class="btn small" type="button" data-claim="${c}">${esc(N(c))}</button>`).join('')}`:'<span>Watching. Every player is taken.</span>'}
   if(ROOM_CODE)me+=` <span class="roomtag">${ROOM_CODE}</span>`;
-  me+=` <button class="btn small" type="button" id="boardBtn">${boardOn?'Hide board':'Show board'}</button>`;
+  me+=` <button class="btn small" type="button" id="phMusic">${musicLabel()}</button> <button class="btn small" type="button" id="boardBtn">${boardOn?'Hide board':'Show board'}</button>`;
   setHTML($('#me'),me);
   let turn='';
   if(G.phase==='mg'&&G.mg){const g=MG[G.mg.g];turn=`<div class="mgart">${g.art()}</div><div><div class="who">${G.mg.stage==='pick'?'Minigame time!':g.name}</div><div class="meta">Round ${G.round} of ${G.rounds}</div></div>`}
@@ -4554,7 +4613,7 @@ function renderLobby(){
     else sub=IS_HOST?(room?'Playing on this screen':'Playing'):'Free: tap to join';
     return `<button type="button" class="${cls}" id="pick-${c.id}" data-id="${c.id}">${avatar(c)}<span><b>${c.name}</b><span class="st">${sub}</span></span></button>`;
   }).join(''));
-  setHTML($('#dogsIntro'),`<div class="dogcard">${biscuitSVG('')}<span><b>Biscuit</b><small>Cockapoo. Lands you treats on paw spaces.</small></span></div><div class="dogcard">${shadowSVG('')}<span><b>Shadow</b><small>Pitbull. Zoomies on lightning spaces.</small></span></div><div class="dogcard">${papajiSVG('')}<span><b>Happy Papaji</b><small>Blesses you with laddoos on his spaces.</small></span></div><div class="dogcard">${auntySVG('')}<span><b>Mean Aunty</b><small>Steals laddoos for her daughter's wedding.</small></span></div><div class="dogcard">${shopSVG('')}<span><b>Fruiticana</b><small>Shop for items as you pass by.</small></span></div>`);
+  setHTML($('#dogsIntro'),`<div class="dogcard">${biscuitSVG('')}<span><b>Biscuit</b><small>Cockapoo. Lands you treats on paw spaces.</small></span></div><div class="dogcard">${shadowSVG('')}<span><b>Shadow</b><small>Pitbull. Free rides, presents and buried laddoos on his spaces.</small></span></div><div class="dogcard">${papajiSVG('')}<span><b>Happy Papaji</b><small>Blesses you with laddoos on his spaces.</small></span></div><div class="dogcard">${auntySVG('')}<span><b>Mean Aunty</b><small>Steals laddoos for her daughter's wedding.</small></span></div><div class="dogcard">${shopSVG('')}<span><b>Fruiticana</b><small>Shop for items as you pass by.</small></span></div>`);
   setHTML($('#rounds'),[2,3,4,5].map(n=>`<button type="button" id="r${n}" data-n="${n}" aria-pressed="${g.rounds===n}" ${IS_HOST?'':'disabled'}>${n}</button>`).join(''));
   const np=g.inGame.length;
   $('#est').textContent=`${np} players · about ${Math.round(2+g.rounds*(np*.25+1.3))} minutes`;
@@ -4642,6 +4701,7 @@ function sounds(){
   if(G.sfx&&G.sfx.k!==lastSfx){lastSfx=G.sfx.k;(SFX[G.sfx.t]||(()=>{}))()}
 }
 function render(){
+  MUSIC.duck(G&&G.phase==='mg'?.4:1);
   const view=!MODE?'home':(!G||G.phase==='lobby')?'lobby':G.phase==='end'?'end':'play';
   $('#home').hidden=view!=='home';
   $('#setup').hidden=view!=='lobby';
@@ -4681,8 +4741,14 @@ document.addEventListener('keydown',e=>{
     if(btns.length===2){e.preventDefault();btns[e.key==='ArrowLeft'?0:1].click()}
   }
 });
+let musicPref=null;
+const musicLabel=()=>MUSIC.on?'Music: on':'Music: off';
+function syncMusicBtns(){['#musicBtn','#hudMusic','#phMusic'].forEach(q=>{const b=$(q);if(b){b.textContent=musicLabel();b.setAttribute('aria-pressed',MUSIC.on)}})}
 document.addEventListener('click',e=>{
-  const t=e.target.closest('button');if(!t)return;
+  const t=e.target.closest('button');
+  if(t&&(t.id==='musicBtn'||t.id==='hudMusic'||t.id==='phMusic')){musicPref=!MUSIC.on;musicPref?MUSIC.start():MUSIC.stop();syncMusicBtns();return}
+  if(!MUSIC.on&&(musicPref===true||(musicPref===null&&(IS_HOST||(t&&['soloBtn','hostBtn','startBtn'].includes(t.id))&&MODE!=='client')))){MUSIC.start();setTimeout(syncMusicBtns,50)}
+  if(!t)return;
   if(t.dataset.act==='roll'){const aw=G&&G.await;if(aw&&aw.k==='roll'&&mine(aw.seat)&&local.sentAct!==aw.id){beep(700,.05);act(aw.id,'roll')}return}
   if(t.dataset.item!==undefined){const aw=G&&G.await;if(aw&&aw.k==='item'&&mine(aw.seat)&&local.sentAct!==aw.id){beep(700,.05);act(aw.id,t.dataset.item)}return}
   if(t.dataset.pick!==undefined){const aw=G&&G.await;if(aw&&aw.k==='pick'&&mine(aw.seat)&&local.sentAct!==aw.id){beep(700,.05);act(aw.id,t.dataset.pick)}return}
@@ -4727,7 +4793,7 @@ const RULES=[
   'Everyone plays for themselves. Join from your phone, or play on the TV.',
   `On your turn, <b>hit the dice block</b> (1 to ${DICE_MAX}) and hop around the board.`,
   '<b>Green</b> spaces give 3 laddoos, <b>red</b> spaces take 3. <b>?</b> spaces are surprise gifts.',
-  'Paw spaces call <b>Biscuit</b>, lightning spaces call <b>Shadow</b>. <b>Happy Papaji</b> blesses you with laddoos. <b>Mean Aunty</b> steals them for her daughter\'s wedding.',
+  'Paw spaces call <b>Biscuit</b> and lightning spaces call <b>Shadow</b>: both dogs always help you. <b>Happy Papaji</b> blesses you with laddoos. <b>Mean Aunty</b> steals them for her daughter\'s wedding.',
   'Pass <b>Fruiticana</b> to buy items: Double Dice, Golden Jalebi, Rickshaw Ride and Chai Shield. Use them before you roll.',
   `Reach the <b>Christmas Star</b> with ${STAR_COST} laddoos to buy a star. Then it flies away.`,
   'At a fork, pick your path. After every round, everyone plays a <b>minigame</b>: free-for-all, team battles, or one against everyone.',
